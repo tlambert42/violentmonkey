@@ -3,14 +3,12 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      3.0.0
-// @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/refs/heads/main/back-office_journey_jsm.js
-// @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/refs/heads/main/back-office_journey_jsm.js
+// @version      3.0.1
+// @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
+// @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @description  Ameliorations visuelles Jira JSM, navigation SPA et panneau client
 // @run-at       document-idle
 // ==/UserScript==
-
-
 
 (function () {
   'use strict';
@@ -34,6 +32,7 @@
     priority: '[data-testid="issue.issue-view-layout.issue-view-priority-field.priority"]',
     impact: '[data-testid="issue.issue-view-layout.issue-view-single-select-field.customfield_10504"]',
     urgency: '[data-testid="issue.issue-view-layout.issue-view-single-select-field.customfield_10505"]',
+    development: '[data-vc="development-context-panel-body"]',
     phoneAttrs: '[data-testid="servicedesk-insight-attribute-list.ui.attribute-wrapper"]'
   });
   const groups = [
@@ -163,6 +162,7 @@
         padding: '12px', 'box-shadow': `0px 1px 4px ${C.redDark}`
       });
     }
+    css($(S.development), { 'background-color': C.white });
     css($(S.impact), { 'margin-bottom': '10px' });
     const customer = $(S.customer);
     css(customer, {
