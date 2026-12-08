@@ -3,7 +3,7 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      3.0.3
+// @version      3.0.4
 // @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @description  Ameliorations visuelles Jira JSM, navigation SPA et panneau client
