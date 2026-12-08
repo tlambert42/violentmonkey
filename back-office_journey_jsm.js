@@ -3,7 +3,7 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      3.0.2
+// @version      3.0.3
 // @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @description  Ameliorations visuelles Jira JSM, navigation SPA et panneau client
@@ -198,32 +198,32 @@
       }
     }
 
-    // Le bloc d'applications n'a pas de data-testid fourni : on identifie
-    // son conteneur commun via les libelles visibles, sans classes generees.
+    // Ne jamais appliquer une bordure au conteneur general de la colonne.
+    // Sans data-testid fiable du bloc Apps, ne modifier que la carte deja
+    // presente si elle est clairement delimitee par ses propres elements.
     const right = $(S.right);
     if (!right) return;
     const names = ['Automation', 'Azure DevOps', 'Checklist', 'Foxly Priorities', 'Tempo'];
-    const matches = $$('button, [role="button"]', right).filter(el =>
+    const labels = $$('button, [role="button"]', right).filter(el =>
       names.some(name => (el.textContent || '').trim().startsWith(name))
     );
-    const distinct = [...new Set(matches.map(el =>
-      names.find(name => (el.textContent || '').trim().startsWith(name))
-    ))];
-    if (distinct.length < 3) return;
-    // Plus petit ancetre contenant au moins trois applications distinctes.
-    let node = matches[0];
-    while (node && node !== right) {
-      const contained = matches.filter(el => node.contains(el));
-      const labels = new Set(contained.map(el =>
-        names.find(name => (el.textContent || '').trim().startsWith(name))
-      ));
-      if (labels.size >= 3) break;
-      node = node.parentElement;
+    if (!labels.length) return;
+    const first = labels[0];
+    let candidate = first.parentElement;
+    while (candidate && candidate !== right) {
+      const text = candidate.textContent || '';
+      const count = names.filter(name => text.includes(name)).length;
+      if (count >= 5) break;
+      candidate = candidate.parentElement;
     }
-    if (node && node !== right && node !== $(S.rightColumn)) {
-      // Ne pas modifier la colonne entiere.
-      css(node, cardStyle);
-    }
+    if (!candidate || candidate === right) return;
+    // Refuser les ancetres contenant d'autres cartes ou le pied de colonne.
+    const text = candidate.textContent || '';
+    if (/More fields|Steps to reproduce|Created \d|Updated \d|Configure/i.test(text) ||
+        candidate.contains($(S.development)) ||
+        candidate.contains($(testIdSelector(groups[2])))) return;
+    css(candidate, cardStyle);
+
   }
 
   function styleBloc(block) {
