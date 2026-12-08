@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         Jira Pharma Enhancer 22
+// @name         Jira Pharma Enhancer for Back-Office Journey Team
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
