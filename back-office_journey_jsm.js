@@ -3,7 +3,7 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      3.0.1
+// @version      3.0.2
 // @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @description  Ameliorations visuelles Jira JSM, navigation SPA et panneau client
@@ -162,7 +162,7 @@
         padding: '12px', 'box-shadow': `0px 1px 4px ${C.redDark}`
       });
     }
-    css($(S.development), { 'background-color': C.white });
+    styleDevelopmentAndApps();
     css($(S.impact), { 'margin-bottom': '10px' });
     const customer = $(S.customer);
     css(customer, {
@@ -172,6 +172,57 @@
     if (customer) {
       autoExpandCustomer(customer);
       linkPhoneNumbers(customer);
+    }
+  }
+
+  // Development et applications : meme carte que More fields.
+  function styleDevelopmentAndApps() {
+    const cardStyle = {
+      'background-color': C.white,
+      'border': `1px solid ${C.blueMiddle}`,
+      'border-bottom-width': '2px',
+      'border-radius': '5px',
+      'overflow': 'hidden'
+    };
+    const development = $(S.development);
+    if (development) {
+      // Le corps contient les liens Development et Releases.
+      // Le panneau parent inclut eventuellement le titre Development.
+      const panel = development.closest('[data-testid="issue-view-layout-templates-views.ui.context.visible-hidden.ui.context-group.development-context-panel"]');
+      const card = panel || development;
+      css(card, cardStyle);
+      css(development, { 'background-color': C.white });
+      const heading = $('section', card);
+      if (heading) {
+        css(heading, { 'background-color': C.blueMiddle });
+      }
+    }
+
+    // Le bloc d'applications n'a pas de data-testid fourni : on identifie
+    // son conteneur commun via les libelles visibles, sans classes generees.
+    const right = $(S.right);
+    if (!right) return;
+    const names = ['Automation', 'Azure DevOps', 'Checklist', 'Foxly Priorities', 'Tempo'];
+    const matches = $$('button, [role="button"]', right).filter(el =>
+      names.some(name => (el.textContent || '').trim().startsWith(name))
+    );
+    const distinct = [...new Set(matches.map(el =>
+      names.find(name => (el.textContent || '').trim().startsWith(name))
+    ))];
+    if (distinct.length < 3) return;
+    // Plus petit ancetre contenant au moins trois applications distinctes.
+    let node = matches[0];
+    while (node && node !== right) {
+      const contained = matches.filter(el => node.contains(el));
+      const labels = new Set(contained.map(el =>
+        names.find(name => (el.textContent || '').trim().startsWith(name))
+      ));
+      if (labels.size >= 3) break;
+      node = node.parentElement;
+    }
+    if (node && node !== right && node !== $(S.rightColumn)) {
+      // Ne pas modifier la colonne entiere.
+      css(node, cardStyle);
     }
   }
 
