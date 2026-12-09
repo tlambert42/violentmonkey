@@ -3,7 +3,7 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      2.1.0
+// @version      2.2.0
 // @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_dark_jsm.js
 // @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_dark_jsm.js
 // @description  Theme sombre "METAL" Back-Office Journey pour Jira Cloud/JSM : noir profond, argent brosse, lueurs violet / bleu electrique
@@ -13,6 +13,7 @@
   'use strict';
   /* STEP 00 - Configuration */
   const AUTO_EXPAND_CUSTOMER = true;
+  const DEFAULT_SPACE = 'Back-Office Journey'; // espace preselectionne a la creation ('' pour desactiver)
   const DEFAULT_TEAM = 'Back-office Journey'; // team preselectionnee a la creation ('' pour desactiver)
   const APPLE_FONT = true; // police systeme facon Apple (SF Pro sur Mac, Segoe UI Variable sur Windows)
   // Palette METAL, contrastes texte >= WCAG AA sur les fonds utilises.
@@ -42,6 +43,7 @@
     resizer:'[data-testid="flex-resizer.ui.handle.resizer"]',
     status:'button[data-testid="issue-field-status.ui.status-view.status-button.status-button"]',
     createModal:'[data-testid="issue-create.ui.modal.modal-wrapper.modal"]',
+    spaceInput:'input[id^="project-"]', summary:'#summary-field',
     teamInput:'#react-select-team-input',
     teamLabel:'label[for="customfield_10001-field"]'
   });
@@ -100,6 +102,18 @@
   /* Applications Forge (ex. Test Coverage) : iframe d'un autre domaine, le CSS n'y entre pas.
      Inversion des couleurs pour l'assombrir en conservant les teintes. */
   [data-testid="issue-view-ecosystem.forge.issue-panel"] iframe{filter:invert(.9) hue-rotate(180deg)!important;border-radius:10px}
+
+  /* Panneaux des descriptions (Info, Warning, Error...) : fonds pastel codes en dur par Jira, assombris par type */
+  .ak-editor-panel[data-panel-type]{color:${C.text}!important}
+  .ak-editor-panel[data-panel-type="info"]{background-color:rgba(63,169,255,.16)!important}
+  .ak-editor-panel[data-panel-type="note"]{background-color:rgba(166,107,255,.18)!important}
+  .ak-editor-panel[data-panel-type="success"],.ak-editor-panel[data-panel-type="tip"]{background-color:rgba(52,209,122,.15)!important}
+  .ak-editor-panel[data-panel-type="warning"]{background-color:rgba(255,184,0,.16)!important}
+  .ak-editor-panel[data-panel-type="error"]{background-color:rgba(255,90,60,.16)!important}
+
+  /* Pastilles de statut (menu de transition...) : fond pastel conserve, texte fonce.
+     Suffixe = categorie Jira : .2 A faire (fond neutre, texte clair conserve), .4 En cours, .3 Termine. */
+  html [data-testid^="issue.fields.status.common.ui.status-lozenge"]:not([data-testid$=".2"]) span{color:#14131A!important}
 
   /* Header : metal noir, halo violet a gauche / bleu a droite, filet lumineux */
   ${S.top}{
@@ -218,43 +232,62 @@
     requestAnimationFrame(()=>{
       scheduled=false;
       if(location.href!==currentUrl){currentUrl=location.href;clearTimeout(phoneTimer);}
-      custom_LeftBloc();custom_RightBloc();defaultTeam();
+      custom_LeftBloc();custom_RightBloc();defaultCreateFields();
     });
   }
 
-  /* STEP 06 - Creation : team par defaut (une seule fois par modale, seulement si le champ est vide) */
-  const teamDone=new WeakSet(),teamSeen=new WeakMap();
+  /* STEP 06 - Creation : espace et team par defaut */
+  const createDone=new WeakSet(),createSeen=new WeakMap();
   const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-  async function defaultTeam(){
-    if(!DEFAULT_TEAM)return;
-    const modal=$(S.createModal);
-    if(!modal||teamDone.has(modal))return;
-    const label=$(S.teamLabel,modal),wrap=label&&label.parentElement,input=wrap&&$(S.teamInput,wrap);
-    if(!input)return;
-    // Uniquement dans les 8 s suivant l'apparition du champ : si l'utilisateur vide la team ensuite, on ne la remet pas.
-    if(!teamSeen.has(modal))teamSeen.set(modal,Date.now());
-    if(Date.now()-teamSeen.get(modal)>8000){teamDone.add(modal);return;}
-    if(!$('[class*="placeholder"]',wrap)){setTimeout(scheduleApply,400);return;} // champ pas encore pret ou deja renseigne
-    teamDone.add(modal);
-    const previous=document.activeElement;
-    const wanted=new RegExp('^'+DEFAULT_TEAM.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*Team','i');
-    const findOption=()=>$$('[id^="react-select-team-option-"]').find(o=>wanted.test((o.textContent||'').trim()));
+  const escapeRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  // Saisit le texte dans une liste react-select puis clique l'option voulue.
+  // Une saisie faite pendant le chargement de la liste par defaut est ignoree, d'ou l'attente et les reessais.
+  async function pickOption(input,text,wanted,optionSelector){
     input.focus();
-    // La liste par defaut se charge a l'ouverture : une saisie faite pendant ce chargement est ignoree, d'ou les reessais.
     let option;
     for(let attempt=0;attempt<3&&!option;attempt++){
       await sleep(attempt?800:1500);
+      if(!document.contains(input))return false;
       if(document.activeElement!==input)input.focus();
       input.select();document.execCommand('delete');
-      document.execCommand('insertText',false,DEFAULT_TEAM);
-      for(let i=0;i<16&&!option;i++){await sleep(250);option=findOption();}
+      document.execCommand('insertText',false,text);
+      for(let i=0;i<16&&!option;i++){await sleep(250);option=$$(optionSelector).find(o=>wanted.test((o.textContent||'').trim()));}
     }
-    if(option)option.click();
-    else{input.select();document.execCommand('delete');}
-    await sleep(100);
-    if(previous&&previous!==document.body&&document.contains(previous))previous.focus();
+    if(option){option.click();return true;}
+    input.select();document.execCommand('delete');
+    return false;
   }
-
+  async function defaultCreateFields(){
+    if(!DEFAULT_SPACE&&!DEFAULT_TEAM)return;
+    const modal=$(S.createModal);
+    if(!modal||createDone.has(modal))return;
+    const space=$(S.spaceInput,modal);
+    if(!space)return;
+    // Uniquement dans les 8 s suivant l'ouverture : ce que l'utilisateur change ensuite n'est jamais ecrase.
+    if(!createSeen.has(modal))createSeen.set(modal,Date.now());
+    if(Date.now()-createSeen.get(modal)>8000){createDone.add(modal);return;}
+    createDone.add(modal);
+    // 1. Espace. Jira recharge ensuite les champs du formulaire (la team est videe) : d'abord l'espace, puis la team.
+    if(DEFAULT_SPACE){
+      const spaceLabel=$(`label[for="${CSS.escape(space.id)}"]`,modal);
+      const current=spaceLabel&&spaceLabel.parentElement?spaceLabel.parentElement.innerText:'';
+      if(!new RegExp(escapeRe(DEFAULT_SPACE),'i').test(current)&&
+         await pickOption(space,DEFAULT_SPACE,new RegExp('^'+escapeRe(DEFAULT_SPACE)+'\\s*\\(','i'),'[id^="react-select-"][id*="-option-"]'))await sleep(1500);
+    }
+    // 2. Team, seulement si ce champ existe dans l'espace et qu'il est vide
+    if(DEFAULT_TEAM){
+      let team=null;
+      for(let i=0;i<24&&document.contains(modal)&&!team;i++){
+        const label=$(S.teamLabel,modal),wrap=label&&label.parentElement;
+        team=wrap&&$('[class*="placeholder"]',wrap)?$(S.teamInput,wrap):null;
+        if(!team)await sleep(250);
+      }
+      if(team)await pickOption(team,DEFAULT_TEAM,new RegExp('^'+escapeRe(DEFAULT_TEAM)+'\\s*Team','i'),'[id^="react-select-team-option-"]');
+    }
+    await sleep(100);
+    const summary=document.contains(modal)&&$(S.summary,modal);
+    if(summary)summary.focus();
+  }
   /* STEP 03 - Sidebar : masque le bloc Feedback */
   function custom_LeftBloc(){
     const sidebar=$(S.sidebar);
