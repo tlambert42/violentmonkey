@@ -3,7 +3,7 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      2.2.0
+// @version      2.3.0
 // @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_dark_jsm.js
 // @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_dark_jsm.js
 // @description  Theme sombre "METAL" Back-Office Journey pour Jira Cloud/JSM : noir profond, argent brosse, lueurs violet / bleu electrique
@@ -27,6 +27,8 @@
   const S = Object.freeze({
     top:'[data-testid="page-layout.top-nav"]', sidebar:'[data-testid="page-layout.sidebar"]',
     main:'[data-testid="page-layout.main"]', issue:'[data-vc="issue-app-container"]',
+    layout:'[data-testid="issue.views.issue-details.issue-layout.issue-layout"]',
+    left:'[data-testid="issue.views.issue-details.issue-layout.container-left"]',
     right:'[data-testid="issue.views.issue-details.issue-layout.container-right"]',
     rightColumn:'[data-testid="issue.views.issue-details.issue-layout.right-most-column"]',
     customer:'[data-testid="issue-field-cmdb-object-lazy.ui.card.cmdb-object-card"]',
@@ -165,6 +167,10 @@
   ${S.main},${S.issue},${S.issue} > div{background-color:${C.page}!important;color:${C.text}!important}
   ${S.main}{position:relative!important;z-index:1!important;top:0!important;height:100%!important}
   ${S.issue}{padding-top:0!important;margin-top:-32px!important}
+  /* Fiche : une seule barre de defilement pour les deux colonnes (au lieu d'une par colonne) */
+  ${S.layout}{overflow-y:auto!important;overflow-x:hidden!important}
+  ${S.layout} > div:has(${S.left}),${S.layout} > div:has(${S.left}) > div{height:auto!important;min-height:100%}
+  ${S.left},${S.right}{overflow:visible!important;height:auto!important;max-height:none!important}
   ${S.issue} [data-testid="issue.views.issue-details.issue-layout.container-left"],
   ${S.issue} [data-testid="issue.views.issue-details.issue-layout.container-middle"],
   ${S.issue} [data-testid="issue.views.issue-details.issue-layout.container-center"]{background-color:${C.page}!important;color:${C.text}!important}
@@ -183,7 +189,7 @@
 
   /* Colonne de droite et cartes en metal brosse */
   ${S.right},${S.rightColumn}{background-color:${C.panel}!important;color:${C.text}!important}
-  ${S.right}{border-left:1px solid ${C.line}!important;margin-left:12px!important;padding-left:20px!important;position:relative!important;top:0!important;height:100%!important}
+  ${S.right}{border-left:1px solid ${C.line}!important;margin-left:12px!important;padding-left:20px!important;position:relative!important;top:0!important}
   ${S.right} button,${S.right} label,${S.right} span{color:${C.text}!important}
   ${S.right} a{color:${C.link}!important}
   /* Le bouton de statut garde sa couleur pastel Jira (code de categorie) : texte fonce pour rester lisible */
