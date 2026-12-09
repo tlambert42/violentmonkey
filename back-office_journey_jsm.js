@@ -3,7 +3,7 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      3.5.0
+// @version      3.6.0
 // @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @description  Ameliorations visuelles Jira JSM (style Apple, couleurs Back-Office Journey), navigation SPA et panneau client
@@ -19,6 +19,8 @@
   const S = Object.freeze({
     top:'[data-testid="page-layout.top-nav"]', sidebar:'[data-testid="page-layout.sidebar"],[data-test-id="page-layout.sidebar"]',
     main:'[data-testid="page-layout.main"]', issue:'[data-vc="issue-app-container"]',
+    layout:'[data-testid="issue.views.issue-details.issue-layout.issue-layout"]',
+    left:'[data-testid="issue.views.issue-details.issue-layout.container-left"]',
     right:'[data-testid="issue.views.issue-details.issue-layout.container-right"]',
     customer:'[data-testid="issue-field-cmdb-object-lazy.ui.card.cmdb-object-card"]',
     development:'[data-vc="development-context-panel-body"]',
@@ -128,11 +130,15 @@
   /* Zone centrale */
   ${S.main}{position:relative!important;z-index:1!important;top:0!important;height:100%!important}
   ${S.issue}{padding-top:0!important;margin-top:-32px!important}
+  /* Fiche : une seule barre de defilement pour les deux colonnes (au lieu d'une par colonne) */
+  ${S.layout}{overflow-y:auto!important;overflow-x:hidden!important}
+  ${S.layout} > div:has(${S.left}),${S.layout} > div:has(${S.left}) > div{height:auto!important;min-height:100%}
+  ${S.left},${S.right}{overflow:visible!important;height:auto!important;max-height:none!important}
 
   /* Colonne de droite : fond groupe facon iOS + cartes */
   ${S.right}{
     background-color:var(--boj-bg)!important;border-left:1px solid var(--boj-sep)!important;
-    margin-left:12px!important;padding-left:20px!important;position:relative!important;top:0!important;height:100%!important;
+    margin-left:12px!important;padding-left:20px!important;position:relative!important;top:0!important;
   }
   #jira-issue-header-actions{background-color:var(--boj-bg)!important}
   [data-boj="card"],${S.developmentPanel}{
