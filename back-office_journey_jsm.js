@@ -3,7 +3,7 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      3.2.0
+// @version      3.3.0
 // @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @description  Ameliorations visuelles Jira JSM (style Apple, couleurs Back-Office Journey), navigation SPA et panneau client
@@ -47,7 +47,7 @@
     --boj-violet:#6A2FE8; --boj-indigo:#4F26CD; --boj-blue:#3B7BF5; --boj-cyan:#22C8EA;
     --boj-grad:linear-gradient(110deg,#7B3FF2 0%,#4F6AF0 52%,#22C8EA 100%);
     --boj-tint:rgba(106,47,232,.08); --boj-tint-strong:rgba(106,47,232,.14);
-    --boj-header:linear-gradient(110deg,#4F26CD 0%,#6A2FE8 45%,#3B6FE8 100%);
+    --boj-header:linear-gradient(100deg,#6A2FE8 0%,#7B3FF2 18%,#4F6AF0 55%,#22C8EA 100%);
     --boj-bg:#E4DDF7; --boj-card:#FFFFFF; --boj-card-line:rgba(79,38,205,.14);
     --boj-sep:rgba(79,38,205,.18); --boj-label:#1D1D1F; --boj-secondary:#6E6E73;
     --boj-shadow:0 1px 3px rgba(31,18,84,.10),0 8px 24px rgba(31,18,84,.10);
@@ -79,6 +79,9 @@
     --ds-background-input:rgba(255,255,255,.16);--ds-background-input-hovered:rgba(255,255,255,.22);
     --ds-background-input-pressed:rgba(255,255,255,.95);--ds-border-input:rgba(255,255,255,.35);
   }
+  /* Lisibilite des icones blanches sur la partie bleu clair du degrade */
+  ${S.top} svg{filter:drop-shadow(0 1px 1.5px rgba(20,10,60,.35))}
+  ${S.create} svg,${S.search}:focus-within svg{filter:none}
   ${S.search}{
     background:rgba(255,255,255,.16)!important;border:1px solid rgba(255,255,255,.35)!important;
     border-radius:var(--boj-pill)!important;box-shadow:none!important;transition:background .15s ease!important;
