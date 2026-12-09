@@ -3,7 +3,7 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      2.0.0
+// @version      2.1.0
 // @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_dark_jsm.js
 // @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_dark_jsm.js
 // @description  Theme sombre "METAL" Back-Office Journey pour Jira Cloud/JSM : noir profond, argent brosse, lueurs violet / bleu electrique
@@ -13,6 +13,7 @@
   'use strict';
   /* STEP 00 - Configuration */
   const AUTO_EXPAND_CUSTOMER = true;
+  const DEFAULT_TEAM = 'Back-office Journey'; // team preselectionnee a la creation ('' pour desactiver)
   const APPLE_FONT = true; // police systeme facon Apple (SF Pro sur Mac, Segoe UI Variable sur Windows)
   // Palette METAL, contrastes texte >= WCAG AA sur les fonds utilises.
   const C = Object.freeze({
@@ -39,7 +40,10 @@
     rovo:'[data-testid="atlassian-navigation.ui.conversation-assistant.app-navigation-ai-mate"]',
     helpSpotlight:'[data-test-id="ak-spotlight-target-help-spotlight"]',
     resizer:'[data-testid="flex-resizer.ui.handle.resizer"]',
-    status:'button[data-testid="issue-field-status.ui.status-view.status-button.status-button"]'
+    status:'button[data-testid="issue-field-status.ui.status-view.status-button.status-button"]',
+    createModal:'[data-testid="issue-create.ui.modal.modal-wrapper.modal"]',
+    teamInput:'#react-select-team-input',
+    teamLabel:'label[for="customfield_10001-field"]'
   });
   const groups = [
     'issue-view-layout-templates-views.ui.context.visible-hidden.ui.context-group.container.sla-group',
@@ -49,14 +53,15 @@
   const APP_NAMES = ['Automation','Azure DevOps','Checklist','Foxly Priorities','Tempo'];
 
   /* STEP 01 - Feuille de style unique
-     Les tokens Atlassian sont redefinis uniquement dans les zones Jira personnalisees,
-     pour que menus, champs et textes secondaires suivent le theme. */
+     Les tokens Atlassian sont redefinis sur toute la page, pour que menus, modales,
+     champs et textes secondaires suivent le theme. */
   const tokens = `
     --ds-surface:${C.page};--ds-surface-overlay:${C.raised};--ds-surface-raised:${C.card};
     --ds-surface-sunken:${C.page};--ds-surface-hovered:${C.raised};--ds-surface-pressed:${C.raised};
     --ds-background-neutral:rgba(205,210,222,.10);--ds-background-neutral-subtle:transparent;
     --ds-background-neutral-subtle-hovered:rgba(205,210,222,.10);--ds-background-neutral-subtle-pressed:rgba(205,210,222,.16);
     --ds-background-neutral-hovered:rgba(205,210,222,.16);--ds-background-input:${C.card};--ds-background-input-hovered:${C.raised};
+    --ds-background-input-pressed:${C.card};--ds-background-input-focused:${C.card};
     --ds-background-selected:rgba(166,107,255,.18);--ds-background-brand-subtle:rgba(166,107,255,.18);
     --ds-text:${C.text};--ds-text-subtle:${C.muted};--ds-text-subtlest:${C.muted};--ds-text-disabled:#6E7280;
     --ds-text-inverse:${C.page};--ds-link:${C.link};--ds-link-pressed:${C.blue};
@@ -79,8 +84,22 @@
   ${APPLE_FONT?`html:root{--ds-font-family-body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif!important;
     --ds-font-family-heading:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif!important}
   body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}`:''}
-  ${S.top},${S.sidebar},${S.main},${S.issue},${S.right},${S.rightColumn}{${tokens}}
+  /* Tokens appliques a toute la page : modales (Create), menus deroulants et popups suivent le theme */
+  html:root{${tokens.replace(/;/g,'!important;')}}
   html,body,#jira-frontend,[data-vc="page-container-v2-main-wrapper"]{background-color:${C.page}!important}
+
+  /* Modales (creation d'US, etc.) */
+  [role="dialog"],[data-testid="issue-create.ui.modal.modal-wrapper.modal"]{
+    background:${C.raised}!important;color:${C.text}!important;border:1px solid ${C.lineStrong}!important;
+    box-shadow:0 0 0 1px rgba(166,107,255,.18),0 24px 60px rgba(0,0,0,.7)!important;
+  }
+  [role="dialog"] label,[role="dialog"] h1,[role="dialog"] h2,[role="dialog"] p{color:${C.text}!important}
+  [role="dialog"] input,[role="dialog"] textarea{color:${C.text}!important}
+  [role="dialog"] [contenteditable="true"]{color:${C.text}!important;background:${C.card}!important}
+
+  /* Applications Forge (ex. Test Coverage) : iframe d'un autre domaine, le CSS n'y entre pas.
+     Inversion des couleurs pour l'assombrir en conservant les teintes. */
+  [data-testid="issue-view-ecosystem.forge.issue-panel"] iframe{filter:invert(.9) hue-rotate(180deg)!important;border-radius:10px}
 
   /* Header : metal noir, halo violet a gauche / bleu a droite, filet lumineux */
   ${S.top}{
@@ -100,15 +119,15 @@
   ${S.search} input{color:${C.text}!important}
   ${S.search} input::placeholder{color:${C.muted}!important}
   ${S.create}{
-    background:linear-gradient(180deg,#F4F5F8 0%,#C9CDD6 55%,#A9AEBA 100%)!important;color:#14131A!important;
-    border:1px solid rgba(255,255,255,.6)!important;border-radius:980px!important;
+    background:linear-gradient(100deg,#6A2FE8 0%,#7B3FF2 18%,#4F6AF0 55%,#22C8EA 100%)!important;color:#fff!important;
+    border:1px solid rgba(255,255,255,.22)!important;border-radius:980px!important;
     display:inline-flex!important;align-items:center!important;justify-content:center!important;
     height:32px!important;padding:0 16px!important;line-height:1!important;box-sizing:border-box!important;font-weight:700!important;
-    box-shadow:inset 0 1px 0 #fff,0 0 14px rgba(166,107,255,.45),0 2px 6px rgba(0,0,0,.6)!important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 0 14px rgba(166,107,255,.45),0 2px 6px rgba(0,0,0,.6)!important;
     transition:box-shadow .2s ease,transform .15s ease!important;
   }
-  ${S.create} *{color:#14131A!important;--ds-icon:#14131A;line-height:1!important;align-self:center!important;margin-top:0!important;margin-bottom:0!important}
-  ${S.create}:hover{box-shadow:inset 0 1px 0 #fff,0 0 20px rgba(63,169,255,.6),0 2px 6px rgba(0,0,0,.6)!important}
+  ${S.create} *{color:#fff!important;--ds-icon:#fff;line-height:1!important;align-self:center!important;margin-top:0!important;margin-bottom:0!important}
+  ${S.create}:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 0 20px rgba(63,169,255,.6),0 2px 6px rgba(0,0,0,.6)!important}
   ${S.create}:active{transform:scale(.97)!important}
   ${S.rovo}{
     background:rgba(205,210,222,.06)!important;border:1px solid ${C.lineStrong}!important;
@@ -199,8 +218,41 @@
     requestAnimationFrame(()=>{
       scheduled=false;
       if(location.href!==currentUrl){currentUrl=location.href;clearTimeout(phoneTimer);}
-      custom_LeftBloc();custom_RightBloc();
+      custom_LeftBloc();custom_RightBloc();defaultTeam();
     });
+  }
+
+  /* STEP 06 - Creation : team par defaut (une seule fois par modale, seulement si le champ est vide) */
+  const teamDone=new WeakSet(),teamSeen=new WeakMap();
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  async function defaultTeam(){
+    if(!DEFAULT_TEAM)return;
+    const modal=$(S.createModal);
+    if(!modal||teamDone.has(modal))return;
+    const label=$(S.teamLabel,modal),wrap=label&&label.parentElement,input=wrap&&$(S.teamInput,wrap);
+    if(!input)return;
+    // Uniquement dans les 8 s suivant l'apparition du champ : si l'utilisateur vide la team ensuite, on ne la remet pas.
+    if(!teamSeen.has(modal))teamSeen.set(modal,Date.now());
+    if(Date.now()-teamSeen.get(modal)>8000){teamDone.add(modal);return;}
+    if(!$('[class*="placeholder"]',wrap)){setTimeout(scheduleApply,400);return;} // champ pas encore pret ou deja renseigne
+    teamDone.add(modal);
+    const previous=document.activeElement;
+    const wanted=new RegExp('^'+DEFAULT_TEAM.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*Team','i');
+    const findOption=()=>$$('[id^="react-select-team-option-"]').find(o=>wanted.test((o.textContent||'').trim()));
+    input.focus();
+    // La liste par defaut se charge a l'ouverture : une saisie faite pendant ce chargement est ignoree, d'ou les reessais.
+    let option;
+    for(let attempt=0;attempt<3&&!option;attempt++){
+      await sleep(attempt?800:1500);
+      if(document.activeElement!==input)input.focus();
+      input.select();document.execCommand('delete');
+      document.execCommand('insertText',false,DEFAULT_TEAM);
+      for(let i=0;i<16&&!option;i++){await sleep(250);option=findOption();}
+    }
+    if(option)option.click();
+    else{input.select();document.execCommand('delete');}
+    await sleep(100);
+    if(previous&&previous!==document.body&&document.contains(previous))previous.focus();
   }
 
   /* STEP 03 - Sidebar : masque le bloc Feedback */
