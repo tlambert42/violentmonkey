@@ -3,44 +3,146 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      3.0.5
+// @version      3.1.0
 // @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
-// @description  Ameliorations visuelles Jira JSM, navigation SPA et panneau client
+// @description  Ameliorations visuelles Jira JSM (style Apple, couleurs Back-Office Journey), navigation SPA et panneau client
 // @run-at       document-idle
 // ==/UserScript==
 (function () {
   'use strict';
-  /* STEP 00 - Couleurs et configuration */
-  const C = Object.freeze({blueLight:'#E9F2FE',blueMiddle:'#AECFFB',blueNormal:'#1868DB',blueDark:'#312880',blueLink:'#0052cc',greenLight:'#d5efe2',greenDark:'#076837',redLight:'#FFBBBB',redDark:'#750000',white:'#FFFFFF',greyDark:'#666'});
+  /* STEP 00 - Configuration */
   const AUTO_EXPAND_CUSTOMER = true;
+  const APPLE_FONT = true; // police systeme facon Apple (SF Pro sur Mac, Segoe UI Variable sur Windows)
   const S = Object.freeze({
-    top:'[data-testid="page-layout.top-nav"]', sidebar:'[data-testid="page-layout.sidebar"]',
+    top:'[data-testid="page-layout.top-nav"]', sidebar:'[data-testid="page-layout.sidebar"],[data-test-id="page-layout.sidebar"]',
     main:'[data-testid="page-layout.main"]', issue:'[data-vc="issue-app-container"]',
     right:'[data-testid="issue.views.issue-details.issue-layout.container-right"]',
-    rightColumn:'[data-testid="issue.views.issue-details.issue-layout.right-most-column"]',
     customer:'[data-testid="issue-field-cmdb-object-lazy.ui.card.cmdb-object-card"]',
     development:'[data-vc="development-context-panel-body"]',
+    developmentPanel:'[data-testid="issue-view-layout-templates-views.ui.context.visible-hidden.ui.context-group.development-context-panel"]',
     priority:'[data-testid="issue.issue-view-layout.issue-view-priority-field.priority"]',
     impact:'[data-testid="issue.issue-view-layout.issue-view-single-select-field.customfield_10504"]',
     urgency:'[data-testid="issue.issue-view-layout.issue-view-single-select-field.customfield_10505"]',
-    phoneAttrs:'[data-testid="servicedesk-insight-attribute-list.ui.attribute-wrapper"]'
+    phoneAttrs:'[data-testid="servicedesk-insight-attribute-list.ui.attribute-wrapper"]',
+    create:'[data-testid="atlassian-navigation--create-button"]',
+    rovo:'[data-testid="atlassian-navigation.ui.conversation-assistant.app-navigation-ai-mate"]',
+    helpSpotlight:'[data-test-id="ak-spotlight-target-help-spotlight"]',
+    resizer:'[data-testid="flex-resizer.ui.handle.resizer"]'
   });
   const groups = [
     'issue-view-layout-templates-views.ui.context.visible-hidden.ui.context-group.container.sla-group',
     'issue-view-layout-templates-views.ui.context.visible-hidden.ui.context-group.container.details-group',
     'issue-view-layout-templates-views.ui.context.visible-hidden.ui.context-group.container.secondary-context-items'
   ];
-  /* STEP 01 - Utilitaires et observateur DOM unique */
+  const APP_NAMES = ['Automation','Azure DevOps','Checklist','Foxly Priorities','Tempo'];
+
+  /* STEP 01 - Feuille de style (charte Back-Office Journey + langage visuel Apple)
+     Le style passe par une feuille CSS unique : il s'applique instantanement aux
+     elements rendus par Jira, sans reecrire les styles inline a chaque mutation. */
+  const fieldAlerts = [S.priority,S.impact,S.urgency].join(',');
+  const STYLE = `
+  html:root{
+    --boj-violet:#6A2FE8; --boj-indigo:#4F26CD; --boj-blue:#3B7BF5; --boj-cyan:#22C8EA;
+    --boj-grad:linear-gradient(110deg,#7B3FF2 0%,#4F6AF0 52%,#22C8EA 100%);
+    --boj-tint:rgba(106,47,232,.08); --boj-tint-strong:rgba(106,47,232,.14);
+    --boj-bg:#F5F4FB; --boj-card:#FFFFFF; --boj-glass:rgba(255,255,255,.78);
+    --boj-sep:rgba(60,60,67,.12); --boj-label:#1D1D1F; --boj-secondary:#6E6E73;
+    --boj-shadow:0 1px 2px rgba(31,18,84,.05),0 6px 20px rgba(31,18,84,.06);
+    --boj-red:#FF3B30; --boj-red-bg:#FFF3F2; --boj-red-line:rgba(255,59,48,.24);
+    --boj-green:#248A3D; --boj-green-bg:#EFFAF2; --boj-green-line:rgba(52,199,89,.32);
+    --boj-radius:14px; --boj-radius-sm:10px; --boj-pill:980px;
+    --boj-font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  }
+  html[data-color-mode="dark"]:root{
+    --boj-violet:#A07BFF; --boj-tint:rgba(160,123,255,.14); --boj-tint-strong:rgba(160,123,255,.22);
+    --boj-bg:#1C1C1E; --boj-card:#2C2C2E; --boj-glass:rgba(28,28,30,.78);
+    --boj-sep:rgba(84,84,88,.55); --boj-label:#F5F5F7; --boj-secondary:#98989D;
+    --boj-shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
+    --boj-red:#FF453A; --boj-red-bg:rgba(255,69,58,.14); --boj-red-line:rgba(255,69,58,.35);
+    --boj-green:#30D158; --boj-green-bg:rgba(48,209,88,.12); --boj-green-line:rgba(48,209,88,.35);
+  }
+  ${APPLE_FONT?`html:root{--ds-font-family-body:var(--boj-font)!important;--ds-font-family-heading:var(--boj-font)!important}
+  body{font-family:var(--boj-font)!important;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}`:''}
+
+  /* Header : verre depoli + filet degrade de l'equipe */
+  ${S.top}{
+    background:var(--boj-grad) top/100% 3px no-repeat,var(--boj-glass)!important;
+    -webkit-backdrop-filter:saturate(180%) blur(20px)!important;backdrop-filter:saturate(180%) blur(20px)!important;
+    border-top:none!important;border-bottom:1px solid var(--boj-sep)!important;box-shadow:none!important;
+  }
+  ${S.create}{
+    background:var(--boj-grad)!important;color:#fff!important;border:none!important;
+    border-radius:var(--boj-pill)!important;padding:4px 14px!important;font-weight:600!important;
+    box-shadow:0 2px 10px rgba(106,47,232,.30)!important;transition:filter .15s ease,transform .15s ease!important;
+  }
+  ${S.create} *{color:#fff!important}
+  ${S.create}:hover{filter:brightness(1.07)!important}
+  ${S.create}:active{transform:scale(.97)!important}
+  ${S.rovo}{
+    background:var(--boj-tint)!important;border:1px solid var(--boj-tint-strong)!important;
+    border-radius:var(--boj-pill)!important;height:32px!important;box-sizing:border-box!important;overflow:hidden!important;
+  }
+  ${S.rovo} button,${S.rovo} [role="button"],${S.rovo} div,${S.rovo} span{background-color:transparent!important;box-shadow:none!important}
+  ${S.rovo} button{height:100%!important;border:none!important;border-radius:inherit!important}
+  ${S.rovo} span{color:var(--boj-violet)!important;font-weight:600!important;margin-top:0!important;margin-bottom:0!important}
+  ${S.helpSpotlight},[data-boj="hidden"],${S.resizer}{display:none!important}
+
+  /* Sidebar */
+  [data-testid="page-layout.sidebar"],[data-test-id="page-layout.sidebar"]{
+    background-color:var(--boj-bg)!important;border-right:1px solid var(--boj-sep)!important;height:100%!important;
+  }
+  [data-testid="page-layout.sidebar"] a[aria-current="page"],[data-testid="page-layout.sidebar"] [aria-current="page"]{
+    background-color:var(--boj-tint-strong)!important;color:var(--boj-violet)!important;border-radius:8px!important;
+  }
+
+  /* Zone centrale */
+  ${S.main}{position:relative!important;z-index:1!important;top:0!important;height:100%!important}
+  ${S.issue}{padding-top:0!important;margin-top:-32px!important}
+
+  /* Colonne de droite : fond groupe facon iOS + cartes */
+  ${S.right}{
+    background-color:var(--boj-bg)!important;border-left:1px solid var(--boj-sep)!important;
+    margin-left:12px!important;padding-left:20px!important;position:relative!important;top:0!important;height:100%!important;
+  }
+  #jira-issue-header-actions{background-color:var(--boj-bg)!important}
+  [data-boj="card"],${S.developmentPanel}{
+    background-color:var(--boj-card)!important;border:none!important;border-radius:var(--boj-radius)!important;
+    box-shadow:var(--boj-shadow)!important;overflow:hidden!important;
+  }
+  [data-boj="card-head"]{border-width:0!important}
+  [data-boj="card-head-inner"]{
+    background:linear-gradient(180deg,var(--boj-tint),transparent)!important;border:none!important;
+    border-bottom:1px solid var(--boj-sep)!important;border-radius:var(--boj-radius) var(--boj-radius) 0 0!important;
+  }
+  [data-boj="card-body"]{border:none!important}
+  ${S.development}{background-color:var(--boj-card)!important}
+
+  /* Champs critiques : Priority / Impact / Urgency */
+  ${fieldAlerts}{
+    background-color:var(--boj-red-bg)!important;border:1px solid var(--boj-red-line)!important;
+    border-radius:var(--boj-radius-sm)!important;padding:10px 12px!important;margin-bottom:8px!important;box-shadow:none!important;
+  }
+
+  /* Carte client */
+  ${S.customer}{
+    background-color:var(--boj-green-bg)!important;border:1px solid var(--boj-green-line)!important;
+    border-radius:var(--boj-radius)!important;box-shadow:none!important;overflow:hidden!important;
+  }
+  a.boj-tel{
+    display:inline-block;padding:2px 10px;border-radius:var(--boj-pill);background:var(--boj-tint);
+    color:var(--boj-violet)!important;font-weight:600;text-decoration:none!important;transition:background .15s ease;
+  }
+  a.boj-tel:hover{background:var(--boj-tint-strong)}
+  `;
+  if (typeof GM_addStyle === 'function') GM_addStyle(STYLE);
+  else { const s=document.createElement('style'); s.textContent=STYLE; (document.head||document.documentElement).appendChild(s); }
+
+  /* STEP 02 - Utilitaires et observateur DOM unique */
   const $ = (selector,root=document) => root.querySelector(selector);
   const $$ = (selector,root=document) => [...root.querySelectorAll(selector)];
-  const css = (el,properties) => {
-    if (!el) return;
-    for (const [property,value] of Object.entries(properties)) {
-      if (el.style.getPropertyValue(property)!==value || el.style.getPropertyPriority(property)!=='important')
-        el.style.setProperty(property,value,'important');
-    }
-  };
+  // Marqueur data-boj : React ne touche pas a cet attribut, la feuille CSS fait le reste.
+  const tag = (el,value) => { if (el && el.dataset.boj!==value) el.dataset.boj=value; };
   const testIdSelector = id => `[data-testid="${CSS.escape(id)}"]`;
   let currentUrl=location.href,scheduled=false,phoneTimer;
   const expandedButtons=new WeakSet();
@@ -61,87 +163,52 @@
     window.addEventListener('popstate',scheduleApply);
     window.addEventListener('hashchange',scheduleApply);
   }
-  function custom_JSM(){custom_Header();custom_LeftBloc();custom_MiddleBloc();custom_RightBloc();}
-  /* STEP 02 - Header */
-  function custom_Header(){
-    css($(S.top),{'background-color':C.blueMiddle,'border-top':`1px solid ${C.blueNormal}`,'border-bottom':`1px solid ${C.blueNormal}`,'box-shadow':`0px 1px 4px ${C.greyDark}`});
-    const common={'background-color':C.blueDark,color:C.white,border:`2px solid ${C.white}`,'border-radius':'5px'};
-    css($('[data-testid="atlassian-navigation--create-button"]'),{...common,'padding-top':'4px','padding-bottom':'4px'});
-    const rovo=$('[data-testid="atlassian-navigation.ui.conversation-assistant.app-navigation-ai-mate"]');
-    css(rovo,{...common,height:'32px','box-sizing':'border-box',padding:'0px',overflow:'hidden'});
-    if(rovo){
-      $$('button, [role="button"], div, span',rovo).forEach(el=>css(el,{'background-color':'transparent','box-shadow':'none'}));
-      $$('button',rovo).forEach(button=>css(button,{height:'100%','box-sizing':'border-box',border:'none','border-radius':'inherit'}));
-      $$('span',rovo).forEach(span=>css(span,{color:C.white,'margin-top':'0px','margin-bottom':'0px'}));
-    }
-    css($('[data-test-id="ak-spotlight-target-help-spotlight"]'),{display:'none'});
-  }
-  /* STEP 03 - Sidebar */
+  function custom_JSM(){custom_LeftBloc();custom_RightBloc();}
+
+  /* STEP 03 - Sidebar : masque le bloc Feedback */
   function custom_LeftBloc(){
-    const sidebar=$(S.sidebar)||$('[data-test-id="page-layout.sidebar"]');
-    if(!sidebar)return;
-    css(sidebar,{'background-color':C.blueLight,'border-right':`1px solid ${C.blueNormal}`,height:'100%'});
+    const sidebar=$(S.sidebar);
+    if(!sidebar||$('[data-boj="hidden"]',sidebar))return;
     const feedback=$$('button',sidebar).find(b=>(b.textContent||'').trim().toLowerCase().includes('feedback'));
-    if(feedback){const block=feedback.closest('div');if(block&&block!==sidebar)css(block,{display:'none'});}
+    if(feedback){const block=feedback.closest('div');if(block&&block!==sidebar)tag(block,'hidden');}
   }
-  /* STEP 04 - Zone centrale */
-  function custom_MiddleBloc(){
-    css($(S.main),{position:'relative','z-index':'1',top:'0px',height:'100%'});
-    css($(S.issue),{'padding-top':'0px','margin-top':'-32px'});
-  }
-  /* STEP 05 - Colonne de droite */
+
+  /* STEP 04 - Colonne de droite */
   function custom_RightBloc(){
-    const right=$(S.right),column=$(S.rightColumn);
-    if(!right&&!column)return;
-    css($('[data-testid="flex-resizer.ui.handle.resizer"]'),{display:'none'});
-    css(right,{'background-color':C.blueLight,'border-left':`1px solid ${C.blueNormal}`,'margin-left':'12px','padding-left':'23px',position:'relative',top:'0px',height:'100%'});
-    css($('#jira-issue-header-actions'),{'background-color':C.blueLight});
-    for(const group of groups){const block=$(testIdSelector(group));if(block)styleBloc(block);}
-    for(const selector of [S.priority,S.impact,S.urgency])css($(selector),{'border-radius':'5px','background-color':C.redLight,padding:'12px','box-shadow':`0px 1px 4px ${C.redDark}`});
-    styleDevelopmentAndApps();
-    css($(S.impact),{'margin-bottom':'10px'});
-    const customer=$(S.customer);
-    css(customer,{'background-color':C.greenLight,'box-shadow':`0px 1px 4px ${C.greenDark}`});
-    if(customer){autoExpandCustomer(customer);linkPhoneNumbers(customer);}
-  }
-  function styleDevelopmentAndApps(){
-    const cardStyle={'background-color':C.white,border:`1px solid ${C.blueMiddle}`,'border-bottom-width':'2px','border-radius':'5px',overflow:'hidden'};
-    const development=$(S.development);
-    if(development){
-      const panel=development.closest('[data-testid="issue-view-layout-templates-views.ui.context.visible-hidden.ui.context-group.development-context-panel"]');
-      const card=panel||development;
-      css(card,cardStyle);
-      css(development,{'background-color':C.white});
-      const heading=$('section',card);
-      if(heading)css(heading,{'background-color':C.blueMiddle});
-    }
-    // Ne pas decorer le parent de toutes les cartes ni le pied de colonne.
     const right=$(S.right);
     if(!right)return;
-    const names=['Automation','Azure DevOps','Checklist','Foxly Priorities','Tempo'];
-    const labels=$$('button, [role="button"]',right).filter(el=>names.some(name=>(el.textContent||'').trim().startsWith(name)));
+    for(const group of groups){const block=$(testIdSelector(group));if(block)tagCard(block);}
+    const panel=$(S.developmentPanel);
+    if(panel){const head=$('section',panel);if(head)tag(head,'card-head-inner');}
+    tagApps(right);
+    const customer=$(S.customer);
+    if(customer){autoExpandCustomer(customer);linkPhoneNumbers(customer);}
+  }
+  function tagCard(block){
+    const header=$('section',block);if(!header)return;
+    tag(block,'card');tag(header,'card-head');
+    tag($('div',header),'card-head-inner');
+    tag($('section + div',block),'card-body');
+  }
+  function tagApps(right){
+    if($('[data-boj="card"][data-boj-apps]',right))return;
+    const labels=$$('button, [role="button"]',right).filter(el=>APP_NAMES.some(name=>(el.textContent||'').trim().startsWith(name)));
     if(!labels.length)return;
     let candidate=labels[0].parentElement;
     while(candidate&&candidate!==right){
       const text=candidate.textContent||'';
-      if(names.filter(name=>text.includes(name)).length>=5)break;
+      if(APP_NAMES.filter(name=>text.includes(name)).length>=5)break;
       candidate=candidate.parentElement;
     }
     if(!candidate||candidate===right)return;
-    const text=candidate.textContent||'';
+    // Ne pas decorer le parent de toutes les cartes ni le pied de colonne.
+    const text=candidate.textContent||'',development=$(S.development),secondary=$(testIdSelector(groups[2]));
     if(/More fields|Steps to reproduce|Created \d|Updated \d|Configure/i.test(text)||
-       (development&&candidate.contains(development))||
-       ( $(testIdSelector(groups[2]))&&candidate.contains($(testIdSelector(groups[2]))) ))return;
-    css(candidate,cardStyle);
+       (development&&candidate.contains(development))||(secondary&&candidate.contains(secondary)))return;
+    tag(candidate,'card');candidate.dataset.bojApps='';
   }
-  function styleBloc(block){
-    const header=$('section',block);if(!header)return;
-    const headerContent=$('div',header),content=$('section + div',block);
-    css(block,{'background-color':C.white,'border-radius':'5px',border:`1px solid ${C.blueMiddle}`,'border-bottom-width':'2px'});
-    css(header,{'border-width':'0px'});
-    css(headerContent,{'background-color':C.blueMiddle,border:`1px solid ${C.blueMiddle}`,'border-top-left-radius':'5px','border-top-right-radius':'5px'});
-    css(content,{border:'none'});
-  }
+
+  /* STEP 05 - Panneau client : depliage auto + telephones cliquables */
   function autoExpandCustomer(customer){
     if(!AUTO_EXPAND_CUSTOMER)return;
     const button=$('button[aria-expanded]',customer);
@@ -160,7 +227,7 @@
       if($('a',target)||(target.children.length>0&&target!==dd&&$('button, input',target)))continue;
       const text=(target.textContent||'').trim(),normalized=text.replace(/[\s().-]/g,'');
       if(!/^\+?\d{6,15}$/.test(normalized))continue;
-      const a=document.createElement('a');a.href=`tel:${normalized}`;a.textContent=text;a.style.color=C.blueLink;a.style.textDecoration='none';target.replaceChildren(a);
+      const a=document.createElement('a');a.href=`tel:${normalized}`;a.textContent=text;a.className='boj-tel';target.replaceChildren(a);
     }
   }
   document.addEventListener('click',event=>{
