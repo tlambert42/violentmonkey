@@ -3,184 +3,280 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      1.0.1
+// @version      2.0.0
 // @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_dark_jsm.js
 // @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_dark_jsm.js
-// @description  Theme sombre lisible Jira Cloud/JSM, corrige pour la mise en page INC-52628
+// @description  Theme sombre "METAL" Back-Office Journey pour Jira Cloud/JSM : noir profond, argent brosse, lueurs violet / bleu electrique
 // @run-at       document-idle
 // ==/UserScript==
 (function () {
   'use strict';
-  // Palette WCAG-friendly. Le theme ne modifie pas les donnees Jira.
+  /* STEP 00 - Configuration */
+  const AUTO_EXPAND_CUSTOMER = true;
+  const APPLE_FONT = true; // police systeme facon Apple (SF Pro sur Mac, Segoe UI Variable sur Windows)
+  // Palette METAL, contrastes texte >= WCAG AA sur les fonds utilises.
   const C = Object.freeze({
-    page:'#111827', panel:'#1F2937', card:'#263449', header:'#344763',
-    border:'#536A8A', text:'#F3F6FC', muted:'#CBD5E1', link:'#93C5FD',
-    accent:'#4469B1', red:'#512C39', green:'#173F38', white:'#FFFFFF'
+    page:'#0E0D13', panel:'#15141C', card:'#1D1C26', cardTop:'#25242F', raised:'#2A2935',
+    line:'rgba(205,210,222,.16)', lineStrong:'rgba(205,210,222,.28)',
+    text:'#ECEDF2', muted:'#A9ADBA', silver:'#C9CDD6',
+    violet:'#A66BFF', violetDeep:'#6A2FE8', blue:'#3FA9FF', link:'#7CC4FF',
+    ember:'#FF5A3C', green:'#34D17A'
   });
   const S = Object.freeze({
-    top:'[data-testid="page-layout.top-nav"]',
-    sidebar:'[data-testid="page-layout.sidebar"]',
-    main:'[data-testid="page-layout.main"]',
-    issue:'[data-vc="issue-app-container"]',
+    top:'[data-testid="page-layout.top-nav"]', sidebar:'[data-testid="page-layout.sidebar"]',
+    main:'[data-testid="page-layout.main"]', issue:'[data-vc="issue-app-container"]',
     right:'[data-testid="issue.views.issue-details.issue-layout.container-right"]',
     rightColumn:'[data-testid="issue.views.issue-details.issue-layout.right-most-column"]',
     customer:'[data-testid="issue-field-cmdb-object-lazy.ui.card.cmdb-object-card"]',
     development:'[data-vc="development-context-panel-body"]',
+    developmentPanel:'[data-testid="issue-view-layout-templates-views.ui.context.visible-hidden.ui.context-group.development-context-panel"]',
     priority:'[data-testid="issue.issue-view-layout.issue-view-priority-field.priority"]',
     impact:'[data-testid="issue.issue-view-layout.issue-view-single-select-field.customfield_10504"]',
     urgency:'[data-testid="issue.issue-view-layout.issue-view-single-select-field.customfield_10505"]',
-    phoneAttrs:'[data-testid="servicedesk-insight-attribute-list.ui.attribute-wrapper"]'
+    phoneAttrs:'[data-testid="servicedesk-insight-attribute-list.ui.attribute-wrapper"]',
+    create:'[data-testid="atlassian-navigation--create-button"]',
+    search:'[data-testid="page-layout.top-nav"] [data-testid="search-input-container"]',
+    rovo:'[data-testid="atlassian-navigation.ui.conversation-assistant.app-navigation-ai-mate"]',
+    helpSpotlight:'[data-test-id="ak-spotlight-target-help-spotlight"]',
+    resizer:'[data-testid="flex-resizer.ui.handle.resizer"]',
+    status:'button[data-testid="issue-field-status.ui.status-view.status-button.status-button"]'
   });
   const groups = [
     'issue-view-layout-templates-views.ui.context.visible-hidden.ui.context-group.container.sla-group',
     'issue-view-layout-templates-views.ui.context.visible-hidden.ui.context-group.container.details-group',
     'issue-view-layout-templates-views.ui.context.visible-hidden.ui.context-group.container.secondary-context-items'
   ];
-  const $ = (s,root=document)=>root.querySelector(s);
-  const $$ = (s,root=document)=>[...root.querySelectorAll(s)];
-  const tid = id=>`[data-testid="${CSS.escape(id)}"]`;
-  const css=(el,props)=>{
-    if(!el)return;
-    for(const [k,v] of Object.entries(props)){
-      if(el.style.getPropertyValue(k)!==v || el.style.getPropertyPriority(k)!=='important')
-        el.style.setProperty(k,v,'important');
-    }
-  };
-  // Les tokens Atlassian permettent aux composants dynamiques de conserver
-  // des couleurs coherentes, y compris les champs, menus et textes secondaires.
-  // Ils sont scopes aux zones Jira personnalisees, pas a tout le navigateur.
-  const tokens=`
-    --ds-surface:${C.page};--ds-surface-overlay:${C.card};
-    --ds-surface-raised:${C.card};--ds-surface-sunken:${C.page};
-    --ds-surface-input:${C.card};--ds-surface-hovered:${C.header};
-    --ds-surface-pressed:${C.header};--ds-background-neutral:${C.panel};
-    --ds-background-neutral-subtle:${C.panel};
-    --ds-background-input:${C.card};--ds-background-selected:${C.header};
-    --ds-background-brand-subtle:${C.header};
-    --ds-text:${C.text};--ds-text-subtle:${C.muted};
-    --ds-text-subtlest:${C.muted};--ds-text-disabled:${C.muted};
-    --ds-text-inverse:${C.page};--ds-link:${C.link};
-    --ds-icon:${C.muted};--ds-icon-subtle:${C.muted};
-    --ds-border:${C.border};--ds-border-input:${C.border};
-    --ds-border-subtle:${C.border};--ds-background-default:${C.page};
-    color-scheme:dark;
+  const APP_NAMES = ['Automation','Azure DevOps','Checklist','Foxly Priorities','Tempo'];
+
+  /* STEP 01 - Feuille de style unique
+     Les tokens Atlassian sont redefinis uniquement dans les zones Jira personnalisees,
+     pour que menus, champs et textes secondaires suivent le theme. */
+  const tokens = `
+    --ds-surface:${C.page};--ds-surface-overlay:${C.raised};--ds-surface-raised:${C.card};
+    --ds-surface-sunken:${C.page};--ds-surface-hovered:${C.raised};--ds-surface-pressed:${C.raised};
+    --ds-background-neutral:rgba(205,210,222,.10);--ds-background-neutral-subtle:transparent;
+    --ds-background-neutral-subtle-hovered:rgba(205,210,222,.10);--ds-background-neutral-subtle-pressed:rgba(205,210,222,.16);
+    --ds-background-neutral-hovered:rgba(205,210,222,.16);--ds-background-input:${C.card};--ds-background-input-hovered:${C.raised};
+    --ds-background-selected:rgba(166,107,255,.18);--ds-background-brand-subtle:rgba(166,107,255,.18);
+    --ds-text:${C.text};--ds-text-subtle:${C.muted};--ds-text-subtlest:${C.muted};--ds-text-disabled:#6E7280;
+    --ds-text-inverse:${C.page};--ds-link:${C.link};--ds-link-pressed:${C.blue};
+    --ds-icon:${C.silver};--ds-icon-subtle:${C.muted};
+    --ds-border:${C.line};--ds-border-input:${C.lineStrong};--ds-border-subtle:${C.line};
+    --ds-background-default:${C.page};--project-elevation-surface:${C.page};color-scheme:dark;
+    --ds-background-information:rgba(63,169,255,.18);--ds-background-information-hovered:rgba(63,169,255,.26);
+    --ds-background-success:rgba(52,209,122,.18);--ds-background-success-hovered:rgba(52,209,122,.26);
+    --ds-background-warning:rgba(255,184,0,.18);--ds-background-danger:rgba(255,90,60,.18);
+    --ds-background-discovery:rgba(166,107,255,.20);
+    --ds-background-accent-gray-subtlest:rgba(205,210,222,.12);--ds-background-accent-gray-subtler:rgba(205,210,222,.16);
+    --ds-background-accent-gray-subtle:rgba(205,210,222,.22);
+    --ds-background-accent-blue-subtlest:rgba(63,169,255,.14);--ds-background-accent-blue-subtler:rgba(63,169,255,.22);
+    --ds-background-accent-purple-subtlest:rgba(166,107,255,.14);--ds-background-accent-purple-subtler:rgba(166,107,255,.22);
+    --ds-text-information:#7CC4FF;--ds-text-success:#5BE39A;--ds-text-warning:#FFC94D;--ds-text-danger:#FF8A70;--ds-text-discovery:#C29BFF;`;
+  const fieldAlerts = [S.priority,S.impact,S.urgency].join(',');
+  const metalCard = `background:linear-gradient(180deg,${C.cardTop} 0%,${C.card} 64px)!important;border:1px solid ${C.line}!important;
+    border-radius:14px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 10px 28px rgba(0,0,0,.55)!important;overflow:hidden!important;color:${C.text}!important;`;
+  const STYLE = `
+  ${APPLE_FONT?`html:root{--ds-font-family-body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif!important;
+    --ds-font-family-heading:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif!important}
+  body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}`:''}
+  ${S.top},${S.sidebar},${S.main},${S.issue},${S.right},${S.rightColumn}{${tokens}}
+  html,body,#jira-frontend,[data-vc="page-container-v2-main-wrapper"]{background-color:${C.page}!important}
+
+  /* Header : metal noir, halo violet a gauche / bleu a droite, filet lumineux */
+  ${S.top}{
+    background:
+      linear-gradient(90deg,transparent,${C.violet} 20%,${C.violetDeep} 45%,${C.blue} 80%,transparent) bottom/100% 2px no-repeat,
+      radial-gradient(60% 260% at 0% 0%,rgba(166,107,255,.30),transparent 70%),
+      radial-gradient(60% 260% at 100% 0%,rgba(63,169,255,.26),transparent 70%),
+      linear-gradient(180deg,#1A1922,#0E0D13)!important;
+    border:none!important;
+    box-shadow:0 2px 14px rgba(166,107,255,.22),0 6px 22px rgba(0,0,0,.6)!important;
+  }
+  ${S.search}{
+    background:rgba(205,210,222,.07)!important;border:1px solid ${C.lineStrong}!important;
+    border-radius:980px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)!important;
+  }
+  ${S.search}:focus-within{border-color:${C.violet}!important;box-shadow:0 0 0 3px rgba(166,107,255,.25)!important}
+  ${S.search} input{color:${C.text}!important}
+  ${S.search} input::placeholder{color:${C.muted}!important}
+  ${S.create}{
+    background:linear-gradient(180deg,#F4F5F8 0%,#C9CDD6 55%,#A9AEBA 100%)!important;color:#14131A!important;
+    border:1px solid rgba(255,255,255,.6)!important;border-radius:980px!important;
+    display:inline-flex!important;align-items:center!important;justify-content:center!important;
+    height:32px!important;padding:0 16px!important;line-height:1!important;box-sizing:border-box!important;font-weight:700!important;
+    box-shadow:inset 0 1px 0 #fff,0 0 14px rgba(166,107,255,.45),0 2px 6px rgba(0,0,0,.6)!important;
+    transition:box-shadow .2s ease,transform .15s ease!important;
+  }
+  ${S.create} *{color:#14131A!important;--ds-icon:#14131A;line-height:1!important;align-self:center!important;margin-top:0!important;margin-bottom:0!important}
+  ${S.create}:hover{box-shadow:inset 0 1px 0 #fff,0 0 20px rgba(63,169,255,.6),0 2px 6px rgba(0,0,0,.6)!important}
+  ${S.create}:active{transform:scale(.97)!important}
+  ${S.rovo}{
+    background:rgba(205,210,222,.06)!important;border:1px solid ${C.lineStrong}!important;
+    border-radius:980px!important;height:32px!important;box-sizing:border-box!important;overflow:hidden!important;
+  }
+  ${S.rovo} button,${S.rovo} [role="button"],${S.rovo} div,${S.rovo} span{background-color:transparent!important;box-shadow:none!important}
+  ${S.rovo} button{height:100%!important;border:none!important;border-radius:inherit!important}
+  ${S.rovo} span{color:${C.silver}!important;font-weight:600!important;margin-top:0!important;margin-bottom:0!important}
+  ${S.helpSpotlight},[data-boj="hidden"],${S.resizer}{display:none!important}
+
+  /* Sidebar et colonne de droite : acier sombre, nettement distinct du centre */
+  ${S.sidebar}{background:${C.panel}!important;border-right:1px solid ${C.line}!important;color:${C.text}!important;height:100%!important}
+  ${S.sidebar} a,${S.sidebar} button,${S.sidebar} span{color:${C.text}!important}
+  ${S.sidebar} [aria-current="page"]{
+    background:linear-gradient(90deg,rgba(166,107,255,.28),rgba(63,169,255,.10))!important;
+    box-shadow:inset 2px 0 0 ${C.violet}!important;border-radius:8px!important;
+  }
+  ${S.sidebar} [aria-current="page"] *{color:#fff!important}
+
+  /* Zone centrale */
+  ${S.main},${S.issue},${S.issue} > div{background-color:${C.page}!important;color:${C.text}!important}
+  ${S.main}{position:relative!important;z-index:1!important;top:0!important;height:100%!important}
+  ${S.issue}{padding-top:0!important;margin-top:-32px!important}
+  ${S.issue} [data-testid="issue.views.issue-details.issue-layout.container-left"],
+  ${S.issue} [data-testid="issue.views.issue-details.issue-layout.container-middle"],
+  ${S.issue} [data-testid="issue.views.issue-details.issue-layout.container-center"]{background-color:${C.page}!important;color:${C.text}!important}
+  ${S.issue} h1,${S.issue} h2,${S.issue} h3,${S.issue} h4,${S.issue} h5,${S.issue} p,
+  ${S.issue} dt,${S.issue} dd,${S.issue} label,
+  ${S.issue} [data-testid="issue.views.issue-base.foundation.summary.heading"]{color:${C.text}!important}
+  ${S.issue} [data-testid="issue.views.issue-base.foundation.summary.heading"]{
+    background:linear-gradient(180deg,#FFFFFF 0%,${C.silver} 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  }
+  ${S.issue} a:not([role="button"]){color:${C.link}!important}
+  ${S.issue} input,${S.issue} textarea,${S.issue} select,
+  ${S.right} input,${S.right} textarea,${S.right} select{background-color:${C.card}!important;color:${C.text}!important;border-color:${C.lineStrong}!important}
+  ${S.issue} input::placeholder,${S.issue} textarea::placeholder,${S.right} input::placeholder{color:${C.muted}!important;opacity:1}
+  ${S.issue} [contenteditable="true"]{color:${C.text}!important}
+  ${S.issue} [data-testid="issue-field-heading-styled-field-heading.components"]{color:${C.muted}!important}
+
+  /* Colonne de droite et cartes en metal brosse */
+  ${S.right},${S.rightColumn}{background-color:${C.panel}!important;color:${C.text}!important}
+  ${S.right}{border-left:1px solid ${C.line}!important;margin-left:12px!important;padding-left:20px!important;position:relative!important;top:0!important;height:100%!important}
+  ${S.right} button,${S.right} label,${S.right} span{color:${C.text}!important}
+  ${S.right} a{color:${C.link}!important}
+  /* Le bouton de statut garde sa couleur pastel Jira (code de categorie) : texte fonce pour rester lisible */
+  ${S.right} ${S.status},${S.right} ${S.status} span,${S.right} ${S.status} *{color:#14131A!important;--ds-icon:#14131A}
+  #jira-issue-header-actions{background-color:${C.panel}!important;color:${C.text}!important}
+  [data-boj="card"],${S.developmentPanel}{${metalCard}}
+  [data-boj="card-head"]{border-width:0!important}
+  [data-boj="card-head-inner"]{
+    background:linear-gradient(90deg,rgba(166,107,255,.20),rgba(63,169,255,.08) 70%,transparent)!important;border:none!important;
+    border-bottom:1px solid ${C.line}!important;border-radius:14px 14px 0 0!important;
+  }
+  [data-boj="card-body"]{background:transparent!important;border:none!important}
+  ${S.development}{background-color:transparent!important;color:${C.text}!important}
+
+  /* Champs critiques : braise rouge */
+  ${fieldAlerts}{
+    background:linear-gradient(180deg,rgba(255,90,60,.16),rgba(255,90,60,.08))!important;color:${C.text}!important;
+    border:1px solid rgba(255,90,60,.45)!important;border-radius:10px!important;padding:10px 12px!important;margin-bottom:8px!important;
+    box-shadow:0 0 12px rgba(255,90,60,.15)!important;
+  }
+  /* Carte client */
+  ${S.customer}{
+    background:rgba(52,209,122,.09)!important;color:${C.text}!important;border:1px solid rgba(52,209,122,.38)!important;
+    border-radius:14px!important;box-shadow:none!important;overflow:hidden!important;
+  }
+  a.boj-tel{
+    display:inline-block;padding:2px 10px;border-radius:980px;background:rgba(124,196,255,.12);
+    border:1px solid rgba(124,196,255,.35);color:${C.link}!important;font-weight:600;text-decoration:none!important;
+  }
+  a.boj-tel:hover{background:rgba(124,196,255,.22)}
   `;
-  // Styles scopes : pas de "div { background:... }" qui detruirait le layout.
-  const stylesheet=`
-    ${S.top}, ${S.sidebar}, ${S.main}, ${S.issue}, ${S.right}, ${S.rightColumn} {${tokens}}
-    ${S.main}, ${S.issue}, ${S.issue} > div {background-color:${C.page} !important;color:${C.text} !important;}
-    ${S.issue} [data-testid="issue.views.issue-details.issue-layout.container-left"],
-    ${S.issue} [data-testid="issue.views.issue-details.issue-layout.container-middle"],
-    ${S.issue} [data-testid="issue.views.issue-details.issue-layout.container-center"] {
-      background-color:${C.page} !important;color:${C.text} !important;
-    }
-    ${S.issue} h1, ${S.issue} h2, ${S.issue} h3,
-    ${S.issue} h4, ${S.issue} h5, ${S.issue} p,
-    ${S.issue} dt, ${S.issue} dd, ${S.issue} label,
-    ${S.issue} [data-testid="issue.views.issue-base.foundation.summary.heading"] {
-      color:${C.text} !important;
-    }
-    ${S.issue} a:not([role="button"]) {color:${C.link} !important;}
-    ${S.issue} input, ${S.issue} textarea, ${S.issue} select,
-    ${S.right} input, ${S.right} textarea, ${S.right} select {
-      background-color:${C.card} !important;color:${C.text} !important;
-      border-color:${C.border} !important;
-    }
-    ${S.issue} input::placeholder, ${S.issue} textarea::placeholder,
-    ${S.right} input::placeholder {color:${C.muted} !important;opacity:1;}
-    ${S.issue} [contenteditable="true"] {color:${C.text} !important;}
-    ${S.sidebar} a, ${S.sidebar} button, ${S.sidebar} span,
-    ${S.right} button, ${S.right} label, ${S.right} span {
-      color:${C.text} !important;
-    }
-    ${S.sidebar} a:hover, ${S.right} a {color:${C.link} !important;}
-    ${S.issue} [data-testid="issue-field-heading-styled-field-heading.components"] {color:${C.muted} !important;}
-    ${S.top} [data-testid="atlassian-navigation--create-button"],
-    ${S.top} [data-testid="atlassian-navigation.ui.conversation-assistant.app-navigation-ai-mate"] {
-      color:${C.white} !important;
-    }
-  `;
-  if(typeof GM_addStyle==='function') GM_addStyle(stylesheet);
-  else {const style=document.createElement('style');style.textContent=stylesheet;document.head.appendChild(style);}
-  let scheduled=false,phoneTimer;
-  const expanded=new WeakSet();
-  function schedule(){
+  if (typeof GM_addStyle === 'function') GM_addStyle(STYLE);
+  else { const s=document.createElement('style'); s.textContent=STYLE; (document.head||document.documentElement).appendChild(s); }
+
+  /* STEP 02 - Utilitaires et observateur DOM unique */
+  const $ = (selector,root=document) => root.querySelector(selector);
+  const $$ = (selector,root=document) => [...root.querySelectorAll(selector)];
+  // Marqueur data-boj : React ne touche pas a cet attribut, la feuille CSS fait le reste.
+  const tag = (el,value) => { if (el && el.dataset.boj!==value) el.dataset.boj=value; };
+  const testIdSelector = id => `[data-testid="${CSS.escape(id)}"]`;
+  let currentUrl=location.href,scheduled=false,phoneTimer;
+  const expandedButtons=new WeakSet();
+  function scheduleApply(){
     if(scheduled)return;
     scheduled=true;
-    requestAnimationFrame(()=>{scheduled=false;apply();});
+    requestAnimationFrame(()=>{
+      scheduled=false;
+      if(location.href!==currentUrl){currentUrl=location.href;clearTimeout(phoneTimer);}
+      custom_LeftBloc();custom_RightBloc();
+    });
   }
-  function apply(){
-    css($(S.top),{'background-color':C.header,'border-bottom':`1px solid ${C.border}`});
-    css($(S.sidebar),{'background-color':C.panel,'border-right':`1px solid ${C.border}`,color:C.text});
-    css($(S.main),{'background-color':C.page,color:C.text,position:'relative',top:'0px'});
-    css($(S.issue),{'background-color':C.page,color:C.text,'padding-top':'0px','margin-top':'-32px'});
-    css($(S.right),{'background-color':C.panel,color:C.text,'border-left':`1px solid ${C.border}`,'margin-left':'12px','padding-left':'23px'});
-    css($(S.rightColumn),{'background-color':C.panel,color:C.text});
-    css($('#jira-issue-header-actions'),{'background-color':C.panel,color:C.text});
-    css($('[data-testid="flex-resizer.ui.handle.resizer"]'),{display:'none'});
-    const create=$('[data-testid="atlassian-navigation--create-button"]');
-    css(create,{'background-color':C.accent,color:C.white,border:`2px solid ${C.white}`,'border-radius':'5px'});
-    const rovo=$('[data-testid="atlassian-navigation.ui.conversation-assistant.app-navigation-ai-mate"]');
-    css(rovo,{'background-color':C.accent,color:C.white,border:`2px solid ${C.white}`,'border-radius':'5px',height:'32px','box-sizing':'border-box',padding:'0px',overflow:'hidden'});
-    if(rovo){
-      $$('button, [role="button"], div, span',rovo).forEach(el=>css(el,{'background-color':'transparent','box-shadow':'none'}));
-      $$('button',rovo).forEach(el=>css(el,{height:'100%','box-sizing':'border-box',border:'none'}));
-      $$('span',rovo).forEach(el=>css(el,{color:C.white}));
-    }
-    css($('[data-test-id="ak-spotlight-target-help-spotlight"]'),{display:'none'});
+
+  /* STEP 03 - Sidebar : masque le bloc Feedback */
+  function custom_LeftBloc(){
     const sidebar=$(S.sidebar);
-    if(sidebar){const feedback=$$('button',sidebar).find(el=>(el.textContent||'').toLowerCase().includes('feedback'));
-      if(feedback){const block=feedback.closest('div');if(block&&block!==sidebar)css(block,{display:'none'});}}
-    for(const group of groups){const block=$(tid(group));if(block)styleCard(block);}
-    const development=$(S.development);
-    if(development){
-      const panel=development.closest('[data-testid="issue-view-layout-templates-views.ui.context.visible-hidden.ui.context-group.development-context-panel"]');
-      css(panel||development,{'background-color':C.card,color:C.text,border:`1px solid ${C.border}`,'border-radius':'5px'});
-      css(development,{'background-color':C.card,color:C.text});
-    }
-    // Les applications conservent leur conteneur natif : ne pas encadrer la colonne entiere.
-    for(const selector of [S.priority,S.impact,S.urgency])css($(selector),{'background-color':C.red,color:C.text,'border-radius':'5px',padding:'12px'});
-    css($(S.impact),{'margin-bottom':'10px'});
+    if(!sidebar||$('[data-boj="hidden"]',sidebar))return;
+    const feedback=$$('button',sidebar).find(b=>(b.textContent||'').trim().toLowerCase().includes('feedback'));
+    if(feedback){const block=feedback.closest('div');if(block&&block!==sidebar)tag(block,'hidden');}
+  }
+
+  /* STEP 04 - Colonne de droite */
+  function custom_RightBloc(){
+    const right=$(S.right);
+    if(!right)return;
+    for(const group of groups){const block=$(testIdSelector(group));if(block)tagCard(block);}
+    const panel=$(S.developmentPanel);
+    if(panel){const head=$('section',panel);if(head)tag(head,'card-head-inner');}
+    tagApps(right);
     const customer=$(S.customer);
-    css(customer,{'background-color':C.green,color:C.text,'border-radius':'5px'});
-    if(customer){autoExpand(customer);linkPhones(customer);}
+    if(customer){autoExpandCustomer(customer);linkPhoneNumbers(customer);}
   }
-  function styleCard(block){
-    css(block,{'background-color':C.card,color:C.text,border:`1px solid ${C.border}`,'border-bottom-width':'2px','border-radius':'5px',overflow:'hidden'});
-    const heading=$('section',block),inner=heading&&$('div',heading);
-    css(heading,{'border-width':'0px'});
-    css(inner,{'background-color':C.header,color:C.text,'border-top-left-radius':'5px','border-top-right-radius':'5px'});
-    css($('section + div',block),{'background-color':C.card,color:C.text,border:'none'});
+  function tagCard(block){
+    const header=$('section',block);if(!header)return;
+    tag(block,'card');tag(header,'card-head');
+    tag($('div',header),'card-head-inner');
+    tag($('section + div',block),'card-body');
   }
-  function autoExpand(customer){
+  function tagApps(right){
+    if($('[data-boj="card"][data-boj-apps]',right))return;
+    const labels=$$('button, [role="button"]',right).filter(el=>APP_NAMES.some(name=>(el.textContent||'').trim().startsWith(name)));
+    if(!labels.length)return;
+    let candidate=labels[0].parentElement;
+    while(candidate&&candidate!==right){
+      const text=candidate.textContent||'';
+      if(APP_NAMES.filter(name=>text.includes(name)).length>=5)break;
+      candidate=candidate.parentElement;
+    }
+    if(!candidate||candidate===right)return;
+    // Ne pas decorer le parent de toutes les cartes ni le pied de colonne.
+    const text=candidate.textContent||'',development=$(S.development),secondary=$(testIdSelector(groups[2]));
+    if(/More fields|Steps to reproduce|Created \d|Updated \d|Configure/i.test(text)||
+       (development&&candidate.contains(development))||(secondary&&candidate.contains(secondary)))return;
+    tag(candidate,'card');candidate.dataset.bojApps='';
+  }
+
+  /* STEP 05 - Panneau client : depliage auto + telephones cliquables */
+  function autoExpandCustomer(customer){
+    if(!AUTO_EXPAND_CUSTOMER)return;
     const button=$('button[aria-expanded]',customer);
-    if(button&&!expanded.has(button)&&button.getAttribute('aria-expanded')==='false'){
-      expanded.add(button);button.click();schedulePhone();
+    if(!button||expandedButtons.has(button))return;
+    if(button.getAttribute('aria-expanded')==='false'){
+      expandedButtons.add(button);button.click();schedulePhoneLink();
     }
   }
-  function schedulePhone(){clearTimeout(phoneTimer);phoneTimer=setTimeout(()=>{const customer=$(S.customer);if(customer)linkPhones(customer);},250);}
-  function linkPhones(customer){
+  function schedulePhoneLink(){clearTimeout(phoneTimer);phoneTimer=setTimeout(()=>{const customer=$(S.customer);if(customer)linkPhoneNumbers(customer);},250);}
+  function linkPhoneNumbers(customer){
     for(const wrapper of $$(S.phoneAttrs,customer))for(const dt of $$('dt',wrapper)){
       if(!/\b(t[eé]l[eé]phone|phone|mobile|telefon|handy)\b/i.test(dt.textContent||''))continue;
       const dd=dt.nextElementSibling;
       if(!dd||dd.tagName!=='DD'||$('a[href^="tel:"]',dd))continue;
       const target=$('div',dd)||dd;
-      if($('a',target)||$('button, input',target))continue;
+      if($('a',target)||(target.children.length>0&&target!==dd&&$('button, input',target)))continue;
       const text=(target.textContent||'').trim(),normalized=text.replace(/[\s().-]/g,'');
       if(!/^\+?\d{6,15}$/.test(normalized))continue;
-      const a=document.createElement('a');a.href=`tel:${normalized}`;a.textContent=text;
-      a.style.color=C.link;a.style.textDecoration='none';target.replaceChildren(a);
+      const a=document.createElement('a');a.href=`tel:${normalized}`;a.textContent=text;a.className='boj-tel';target.replaceChildren(a);
     }
   }
   document.addEventListener('click',event=>{
-    if(event.target instanceof Element&&event.target.closest(`${S.customer} button`))schedulePhone();
+    if(event.target instanceof Element&&event.target.closest(`${S.customer} button`))schedulePhoneLink();
   },true);
   for(const method of ['pushState','replaceState']){
     const original=history[method];
-    history[method]=function(...args){const result=Reflect.apply(original,this,args);schedule();return result;};
+    history[method]=function(...args){const result=Reflect.apply(original,this,args);scheduleApply();return result;};
   }
-  window.addEventListener('popstate',schedule);
-  window.addEventListener('hashchange',schedule);
-  function start(){if(!document.body)return;new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});schedule();}
+  window.addEventListener('popstate',scheduleApply);
+  window.addEventListener('hashchange',scheduleApply);
+  const start=()=>{if(!document.body)return;new MutationObserver(scheduleApply).observe(document.body,{childList:true,subtree:true});scheduleApply();};
   if(document.body)start();else document.addEventListener('DOMContentLoaded',start,{once:true});
 })();
