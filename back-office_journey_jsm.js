@@ -3,7 +3,7 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      3.6.1
+// @version      3.7.0
 // @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @description  Ameliorations visuelles Jira JSM (style Apple, couleurs Back-Office Journey), navigation SPA et panneau client
@@ -17,7 +17,12 @@
   const DEFAULT_TEAM = 'Back-office Journey'; // team preselectionnee a la creation ('' pour desactiver)
   const APPLE_FONT = true; // police systeme facon Apple (SF Pro sur Mac, Segoe UI Variable sur Windows)
   const S = Object.freeze({
-    top:'[data-testid="page-layout.top-nav"]', sidebar:'[data-testid="page-layout.sidebar"],[data-test-id="page-layout.sidebar"]',
+    // :is() regroupe Jira et Confluence (grid-topNav, #side-navigation) tout en restant combinable (ex. `${S.top} svg`)
+    top:':is([data-testid="page-layout.top-nav"],[data-testid="grid-topNav"])',
+    sidebar:':is([data-testid="page-layout.sidebar"],[data-test-id="page-layout.sidebar"])',
+    confSidebar:'nav#side-navigation',
+    // Menus deroulants ouverts depuis le header (changement d'application, Create...) : rendus DANS le header
+    topPopup:':is([data-ds--level],[role="dialog"],[role="menu"])',
     main:'[data-testid="page-layout.main"]', issue:'[data-vc="issue-app-container"]',
     layout:'[data-testid="issue.views.issue-details.issue-layout.issue-layout"]',
     left:'[data-testid="issue.views.issue-details.issue-layout.container-left"]',
@@ -29,9 +34,9 @@
     impact:'[data-testid="issue.issue-view-layout.issue-view-single-select-field.customfield_10504"]',
     urgency:'[data-testid="issue.issue-view-layout.issue-view-single-select-field.customfield_10505"]',
     phoneAttrs:'[data-testid="servicedesk-insight-attribute-list.ui.attribute-wrapper"]',
-    create:'[data-testid="atlassian-navigation--create-button"]',
-    search:'[data-testid="page-layout.top-nav"] [data-testid="search-input-container"]',
-    rovo:'[data-testid="atlassian-navigation.ui.conversation-assistant.app-navigation-ai-mate"]',
+    create:':is([data-testid="atlassian-navigation--create-button"],[data-testid="app-navigation-create"] button)',
+    search:':is([data-testid="page-layout.top-nav"],[data-testid="grid-topNav"]) [data-testid="search-input-container"]',
+    rovo:'[data-testid$="app-navigation-ai-mate"]',
     helpSpotlight:'[data-test-id="ak-spotlight-target-help-spotlight"]',
     resizer:'[data-testid="flex-resizer.ui.handle.resizer"]',
     createModal:'[data-testid="issue-create.ui.modal.modal-wrapper.modal"]',
@@ -119,12 +124,37 @@
   ${S.rovo} span{color:#fff!important;font-weight:600!important;margin-top:0!important;margin-bottom:0!important}
   ${S.helpSpotlight},[data-boj="hidden"],${S.resizer}{display:none!important}
 
-  /* Sidebar */
-  [data-testid="page-layout.sidebar"],[data-test-id="page-layout.sidebar"]{
+  /* Menus ouverts depuis le header (changement d'application, Create...) : ils sont rendus dans le header
+     et heritaient du texte blanc, illisible sur leur fond blanc. On leur rend les couleurs d'origine,
+     memorisees sur la racine (une variable CSS est calculee la ou elle est declaree). */
+  html:root{
+    --boj-r-text:var(--ds-text);--boj-r-text-subtle:var(--ds-text-subtle);--boj-r-text-subtlest:var(--ds-text-subtlest);
+    --boj-r-icon:var(--ds-icon);--boj-r-icon-subtle:var(--ds-icon-subtle);--boj-r-link:var(--ds-link);
+    --boj-r-hovered:var(--ds-background-neutral-subtle-hovered);--boj-r-pressed:var(--ds-background-neutral-subtle-pressed);
+    --boj-r-input:var(--ds-background-input);--boj-r-input-hovered:var(--ds-background-input-hovered);
+    --boj-r-input-pressed:var(--ds-background-input-pressed);--boj-r-border-input:var(--ds-border-input);
+  }
+  ${S.top} ${S.topPopup}{
+    color:var(--boj-r-text)!important;
+    --ds-text:var(--boj-r-text);--ds-text-subtle:var(--boj-r-text-subtle);--ds-text-subtlest:var(--boj-r-text-subtlest);
+    --ds-icon:var(--boj-r-icon);--ds-icon-subtle:var(--boj-r-icon-subtle);--ds-link:var(--boj-r-link);
+    --ds-background-neutral-subtle-hovered:var(--boj-r-hovered);--ds-background-neutral-subtle-pressed:var(--boj-r-pressed);
+    --ds-background-input:var(--boj-r-input);--ds-background-input-hovered:var(--boj-r-input-hovered);
+    --ds-background-input-pressed:var(--boj-r-input-pressed);--ds-border-input:var(--boj-r-border-input);
+  }
+  ${S.top} ${S.topPopup} svg{filter:none}
+
+  /* Sidebar (Jira et Confluence) */
+  ${S.sidebar},${S.confSidebar}{
     background-color:var(--boj-bg)!important;border-right:1px solid var(--boj-sep)!important;height:100%!important;
   }
-  [data-testid="page-layout.sidebar"] a[aria-current="page"],[data-testid="page-layout.sidebar"] [aria-current="page"]{
+  ${S.sidebar} [aria-current="page"]{
     background-color:var(--boj-tint-strong)!important;color:var(--boj-violet)!important;border-radius:8px!important;
+  }
+  /* Confluence : les blocs internes de la sidebar reprennent le fond lavande, l'element actif passe en violet */
+  ${S.confSidebar}{
+    --ds-surface:var(--boj-bg);--ds-background-selected:var(--boj-tint-strong);--ds-background-selected-hovered:var(--boj-tint-strong);
+    --ds-text-selected:var(--boj-violet);--ds-icon-selected:var(--boj-violet);--ds-border-selected:var(--boj-violet);
   }
 
   /* Zone centrale */
