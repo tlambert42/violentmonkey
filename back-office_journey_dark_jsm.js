@@ -3,7 +3,7 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      2.3.1
+// @version      2.4.0
 // @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_dark_jsm.js
 // @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_dark_jsm.js
 // @description  Theme sombre "METAL" Back-Office Journey pour Jira Cloud/JSM : noir profond, argent brosse, lueurs violet / bleu electrique
@@ -25,7 +25,9 @@
     ember:'#FF5A3C', green:'#34D17A'
   });
   const S = Object.freeze({
-    top:'[data-testid="page-layout.top-nav"]', sidebar:'[data-testid="page-layout.sidebar"]',
+    // :is() regroupe Jira et Confluence (grid-topNav, #side-navigation) tout en restant combinable (ex. `${S.top} svg`)
+    top:':is([data-testid="page-layout.top-nav"],[data-testid="grid-topNav"])',
+    sidebar:':is([data-testid="page-layout.sidebar"],nav#side-navigation)',
     main:'[data-testid="page-layout.main"]', issue:'[data-vc="issue-app-container"]',
     layout:'[data-testid="issue.views.issue-details.issue-layout.issue-layout"]',
     left:'[data-testid="issue.views.issue-details.issue-layout.container-left"]',
@@ -38,9 +40,9 @@
     impact:'[data-testid="issue.issue-view-layout.issue-view-single-select-field.customfield_10504"]',
     urgency:'[data-testid="issue.issue-view-layout.issue-view-single-select-field.customfield_10505"]',
     phoneAttrs:'[data-testid="servicedesk-insight-attribute-list.ui.attribute-wrapper"]',
-    create:'[data-testid="atlassian-navigation--create-button"]',
-    search:'[data-testid="page-layout.top-nav"] [data-testid="search-input-container"]',
-    rovo:'[data-testid="atlassian-navigation.ui.conversation-assistant.app-navigation-ai-mate"]',
+    create:':is([data-testid="atlassian-navigation--create-button"],[data-testid="app-navigation-create"] button)',
+    search:':is([data-testid="page-layout.top-nav"],[data-testid="grid-topNav"]) [data-testid="search-input-container"]',
+    rovo:'[data-testid$="app-navigation-ai-mate"]',
     helpSpotlight:'[data-test-id="ak-spotlight-target-help-spotlight"]',
     resizer:'[data-testid="flex-resizer.ui.handle.resizer"]',
     status:'button[data-testid="issue-field-status.ui.status-view.status-button.status-button"]',
