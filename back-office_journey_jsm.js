@@ -3,7 +3,7 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      3.6.0
+// @version      3.6.1
 // @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @description  Ameliorations visuelles Jira JSM (style Apple, couleurs Back-Office Journey), navigation SPA et panneau client
@@ -128,7 +128,9 @@
   }
 
   /* Zone centrale */
-  ${S.main}{position:relative!important;z-index:1!important;top:0!important;height:100%!important}
+  /* Sauf sur les pages d'administration legacy (ex. issuelayout) : main n'y contient qu'un conteneur vide,
+     le contenu est dans #page ; avec z-index:1, main passerait devant et bloquerait les clics. */
+  ${S.main}:not(:has(> [data-vc="page-container-v2-main-wrapper"]:empty)){position:relative!important;z-index:1!important;top:0!important;height:100%!important}
   ${S.issue}{padding-top:0!important;margin-top:-32px!important}
   /* Fiche : une seule barre de defilement pour les deux colonnes (au lieu d'une par colonne) */
   ${S.layout}{overflow-y:auto!important;overflow-x:hidden!important}
