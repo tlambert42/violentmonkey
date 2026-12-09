@@ -3,7 +3,7 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      3.3.0
+// @version      3.4.0
 // @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @description  Ameliorations visuelles Jira JSM (style Apple, couleurs Back-Office Journey), navigation SPA et panneau client
@@ -13,6 +13,7 @@
   'use strict';
   /* STEP 00 - Configuration */
   const AUTO_EXPAND_CUSTOMER = true;
+  const DEFAULT_TEAM = 'Back-office Journey'; // team preselectionnee a la creation ('' pour desactiver)
   const APPLE_FONT = true; // police systeme facon Apple (SF Pro sur Mac, Segoe UI Variable sur Windows)
   const S = Object.freeze({
     top:'[data-testid="page-layout.top-nav"]', sidebar:'[data-testid="page-layout.sidebar"],[data-test-id="page-layout.sidebar"]',
@@ -29,7 +30,10 @@
     search:'[data-testid="page-layout.top-nav"] [data-testid="search-input-container"]',
     rovo:'[data-testid="atlassian-navigation.ui.conversation-assistant.app-navigation-ai-mate"]',
     helpSpotlight:'[data-test-id="ak-spotlight-target-help-spotlight"]',
-    resizer:'[data-testid="flex-resizer.ui.handle.resizer"]'
+    resizer:'[data-testid="flex-resizer.ui.handle.resizer"]',
+    createModal:'[data-testid="issue-create.ui.modal.modal-wrapper.modal"]',
+    teamInput:'#react-select-team-input',
+    teamLabel:'label[for="customfield_10001-field"]'
   });
   const groups = [
     'issue-view-layout-templates-views.ui.context.visible-hidden.ui.context-group.container.sla-group',
@@ -186,7 +190,40 @@
     window.addEventListener('popstate',scheduleApply);
     window.addEventListener('hashchange',scheduleApply);
   }
-  function custom_JSM(){custom_LeftBloc();custom_RightBloc();}
+  function custom_JSM(){custom_LeftBloc();custom_RightBloc();defaultTeam();}
+
+  /* Creation : team par defaut (une seule fois par modale, seulement si le champ est vide) */
+  const teamDone=new WeakSet(),teamSeen=new WeakMap();
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  async function defaultTeam(){
+    if(!DEFAULT_TEAM)return;
+    const modal=$(S.createModal);
+    if(!modal||teamDone.has(modal))return;
+    const label=$(S.teamLabel,modal),wrap=label&&label.parentElement,input=wrap&&$(S.teamInput,wrap);
+    if(!input)return;
+    // Uniquement dans les 8 s suivant l'apparition du champ : si l'utilisateur vide la team ensuite, on ne la remet pas.
+    if(!teamSeen.has(modal))teamSeen.set(modal,Date.now());
+    if(Date.now()-teamSeen.get(modal)>8000){teamDone.add(modal);return;}
+    if(!$('[class*="placeholder"]',wrap)){setTimeout(scheduleApply,400);return;} // champ pas encore pret ou deja renseigne
+    teamDone.add(modal);
+    const previous=document.activeElement;
+    const wanted=new RegExp('^'+DEFAULT_TEAM.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*Team','i');
+    const findOption=()=>$$('[id^="react-select-team-option-"]').find(o=>wanted.test((o.textContent||'').trim()));
+    input.focus();
+    // La liste par defaut se charge a l'ouverture : une saisie faite pendant ce chargement est ignoree, d'ou les reessais.
+    let option;
+    for(let attempt=0;attempt<3&&!option;attempt++){
+      await sleep(attempt?800:1500);
+      if(document.activeElement!==input)input.focus();
+      input.select();document.execCommand('delete');
+      document.execCommand('insertText',false,DEFAULT_TEAM);
+      for(let i=0;i<16&&!option;i++){await sleep(250);option=findOption();}
+    }
+    if(option)option.click();
+    else{input.select();document.execCommand('delete');}
+    await sleep(100);
+    if(previous&&previous!==document.body&&document.contains(previous))previous.focus();
+  }
 
   /* STEP 03 - Sidebar : masque le bloc Feedback */
   function custom_LeftBloc(){
