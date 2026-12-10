@@ -3,7 +3,7 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      3.8.0
+// @version      3.9.0
 // @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @description  Ameliorations visuelles Jira JSM (style Apple, couleurs Back-Office Journey), navigation SPA et panneau client
@@ -43,7 +43,10 @@
     spaceInput:'input[id^="project-"]', summary:'#summary-field',
     teamInput:'#react-select-team-input',
     teamLabel:'label[for="customfield_10001-field"]',
-    connectField:'[data-testid="issue.views.issue-base.context.ecosystem.connect.field-wrapper"]'
+    connectField:'[data-testid="issue.views.issue-base.context.ecosystem.connect.field-wrapper"]',
+    // Blocs masques de la colonne de droite
+    devBlock:'[data-testid="issue-view-layout-templates-views.ui.context.visible-hidden.ui.context-group.container.development-context-panel"]',
+    azureBlock:'[data-testid^="issue-view-layout-templates-views.ui.context.visible-hidden.ui.ecosystem-context-group.container."][data-testid$="/azure-devops-issue-context"]'
   });
   const groups = [
     'issue-view-layout-templates-views.ui.context.visible-hidden.ui.context-group.container.sla-group',
@@ -124,7 +127,7 @@
   ${S.rovo} button,${S.rovo} [role="button"],${S.rovo} div,${S.rovo} span{background-color:transparent!important;box-shadow:none!important}
   ${S.rovo} button{height:100%!important;border:none!important;border-radius:inherit!important}
   ${S.rovo} span{color:#fff!important;font-weight:600!important;margin-top:0!important;margin-bottom:0!important}
-  ${S.helpSpotlight},[data-boj="hidden"],${S.resizer}{display:none!important}
+  ${S.helpSpotlight},[data-boj="hidden"],${S.resizer},${S.devBlock},${S.azureBlock}{display:none!important}
 
   /* Menus ouverts depuis le header (changement d'application, Create...) : ils sont rendus dans le header
      et heritaient du texte blanc, illisible sur leur fond blanc. On leur rend les couleurs d'origine,
