@@ -3,7 +3,7 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      3.10.0
+// @version      3.10.1
 // @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @description  Ameliorations visuelles Jira JSM (style Apple, couleurs Back-Office Journey), navigation SPA et panneau client
@@ -21,8 +21,8 @@
     top:':is([data-testid="page-layout.top-nav"],[data-testid="grid-topNav"])',
     sidebar:':is([data-testid="page-layout.sidebar"],[data-test-id="page-layout.sidebar"])',
     confSidebar:'nav#side-navigation',
-    // Menus deroulants ouverts depuis le header (changement d'application, Create...) : rendus DANS le header
-    topPopup:':is([data-ds--level],[role="dialog"],[role="menu"])',
+    // Menus deroulants ouverts depuis le header (changement d'application, Create, suggestions de recherche...) : rendus DANS le header
+    topPopup:':is([data-ds--level],[role="dialog"],[role="menu"],[data-testid="search-dialog"])',
     main:'[data-testid="page-layout.main"]', issue:'[data-vc="issue-app-container"]',
     layout:'[data-testid="issue.views.issue-details.issue-layout.issue-layout"]',
     left:'[data-testid="issue.views.issue-details.issue-layout.container-left"]',
