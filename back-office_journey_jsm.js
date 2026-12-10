@@ -3,7 +3,7 @@
 // @namespace    Violentmonkey Scripts
 // @match        https://galenica.atlassian.net/*
 // @grant        GM_addStyle
-// @version      3.7.0
+// @version      3.8.0
 // @updateURL    https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @downloadURL  https://raw.githubusercontent.com/tlambert42/violentmonkey/main/back-office_journey_jsm.js
 // @description  Ameliorations visuelles Jira JSM (style Apple, couleurs Back-Office Journey), navigation SPA et panneau client
@@ -42,7 +42,8 @@
     createModal:'[data-testid="issue-create.ui.modal.modal-wrapper.modal"]',
     spaceInput:'input[id^="project-"]', summary:'#summary-field',
     teamInput:'#react-select-team-input',
-    teamLabel:'label[for="customfield_10001-field"]'
+    teamLabel:'label[for="customfield_10001-field"]',
+    connectField:'[data-testid="issue.views.issue-base.context.ecosystem.connect.field-wrapper"]'
   });
   const groups = [
     'issue-view-layout-templates-views.ui.context.visible-hidden.ui.context-group.container.sla-group',
@@ -50,6 +51,7 @@
     'issue-view-layout-templates-views.ui.context.visible-hidden.ui.context-group.container.secondary-context-items'
   ];
   const APP_NAMES = ['Automation','Azure DevOps','Checklist','Foxly Priorities','Tempo'];
+  const HIDDEN_FIELDS = ['Exalate']; // champs d'apps masques dans la colonne de droite (titre exact)
 
   /* STEP 01 - Feuille de style (charte Back-Office Journey + langage visuel Apple)
      Le style passe par une feuille CSS unique : il s'applique instantanement aux
@@ -293,9 +295,17 @@
   }
 
   /* STEP 04 - Colonne de droite */
+  // Champs d'apps (ex. Exalate) : conteneur generique sans identifiant propre, reconnu par son titre
+  function hideFields(right){
+    for(const field of $$(S.connectField,right)){
+      const title=$('[data-component-selector="jira-issue-field-heading-field-heading-title"]',field);
+      if(title&&HIDDEN_FIELDS.includes(title.textContent.trim()))tag(field,'hidden');
+    }
+  }
   function custom_RightBloc(){
     const right=$(S.right);
     if(!right)return;
+    hideFields(right);
     for(const group of groups){const block=$(testIdSelector(group));if(block)tagCard(block);}
     const panel=$(S.developmentPanel);
     if(panel){const head=$('section',panel);if(head)tag(head,'card-head-inner');}
